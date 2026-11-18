@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CliActivityTracker, inferCliActivity } from '../cli-activity'
+import { CliActivityTracker, IDLE_SETTLE_MS, inferCliActivity } from '../cli-activity'
 import type { PtySessionStatus } from '@shared/contracts/pty'
 
 afterEach(() => {
@@ -36,8 +36,27 @@ describe('CliActivityTracker', () => {
       apply,
       getStatus: () => status
     })
+    vi.useFakeTimers()
     tracker.feed('\n❯ ')
+    expect(apply).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(IDLE_SETTLE_MS)
     expect(apply).toHaveBeenCalledWith('waiting')
+    tracker.dispose()
+  })
+
+  it('does not report finished when busy output resumes before idle settles', () => {
+    let status: PtySessionStatus | undefined = 'busy'
+    const apply = vi.fn((next: 'waiting' | 'busy') => {
+      status = next
+    })
+    const tracker = new CliActivityTracker({ apply, getStatus: () => status })
+    vi.useFakeTimers()
+    tracker.feed('\n❯ ')
+    vi.advanceTimersByTime(IDLE_SETTLE_MS - 200)
+    tracker.feed('\n⠋ running tool')
+    vi.advanceTimersByTime(IDLE_SETTLE_MS * 2)
+    expect(apply).not.toHaveBeenCalled()
+    expect(status).toBe('busy')
     tracker.dispose()
   })
 

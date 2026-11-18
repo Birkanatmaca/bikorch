@@ -44,6 +44,7 @@ export function LeftSidebar({ view, onHide }: LeftSidebarProps): React.JSX.Eleme
     <div className="workstation-sidebar panel-shell relative flex h-full flex-col overflow-hidden">
       <header className="sidebar-header app-no-drag">
         <span className="sidebar-header-title">{title}</span>
+        <span className="sidebar-header-live" aria-hidden />
         <Button
           type="button"
           variant="ghost"

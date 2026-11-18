@@ -8,6 +8,7 @@ import '../styles/workstation.css'
 import '../styles/studio.css'
 import '../styles/manager.css'
 import '../styles/home.css'
+import '../styles/cyber.css'
 
 const root = document.getElementById('root')
 

@@ -31,6 +31,13 @@ function TabFace({
         aria-hidden
       />
       <span className="project-tab-name">{project.name}</span>
+      {activity.signal !== 'idle' && (
+        <span className={cn('project-tab-state', `is-${activity.signal}`)} role="status">
+          {activity.signal === 'busy'
+            ? activity.busyCount > 1 ? `${activity.busyCount} working` : 'Working'
+            : activity.signal === 'ready' ? 'Done' : 'Alert'}
+        </span>
+      )}
     </>
   )
 }

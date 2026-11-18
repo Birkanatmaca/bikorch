@@ -8,10 +8,10 @@ import { useActiveProject } from '@renderer/hooks/use-active-project'
 import { useEditorStore } from '@renderer/stores/editor-store'
 import { useIdeStore } from '@renderer/stores/ide-store'
 import { pathHasGitChanges, useGitStore } from '@renderer/stores/git-store'
-import { getFileIconSpec } from '@renderer/lib/file-icons'
+import { FileThemeIcon, FolderThemeIcon } from '@renderer/components/ui/FileThemeIcon'
 import { cn } from '@renderer/lib/utils'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
-import { ChevronDown, ChevronRight, Folder, FolderOpen, RefreshCw, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, FolderOpen, RefreshCw, Search, X } from 'lucide-react'
 
 interface DirectoryNodeProps {
   entry: FileEntry
@@ -96,7 +96,7 @@ function DirectoryNode({
           <span className="file-tree-twist">
             {isExpanded ? <ChevronDown /> : <ChevronRight />}
           </span>
-          {isExpanded ? <FolderOpen className="file-tree-ic is-folder" /> : <Folder className="file-tree-ic is-folder" />}
+          <FolderThemeIcon name={entry.name} open={isExpanded} className="file-tree-ic" />
           <span className="file-tree-name">{entry.name}</span>
           {folderStatus && <span className="file-tree-git">{folderStatus}</span>}
         </button>
@@ -139,8 +139,6 @@ function DirectoryNode({
 
   const gitStatus = getGitStatus(entry.path, false)
   const relativePath = toRelative(projectRoot, entry.path)
-  const icon = getFileIconSpec(entry.name)
-  const Icon = icon.icon
   const isSelected = selectedFile === relativePath || selectedFile === entry.path
 
   return (
@@ -158,7 +156,7 @@ function DirectoryNode({
       title={gitStatus ? `${relativePath} (${gitStatus})` : relativePath}
     >
       <span className="file-tree-twist" aria-hidden />
-      <Icon className={cn('file-tree-ic', `is-${icon.kind}`)} />
+      <FileThemeIcon name={entry.name} className="file-tree-ic" />
       <span className="file-tree-name">{entry.name}</span>
       {gitStatus && <span className="file-tree-git">{gitStatus}</span>}
     </button>
@@ -372,8 +370,6 @@ function ProjectFileExplorer({ projectId, projectRoot }: { projectId: string | n
             {searchResults.map((entry) => {
               const relativePath = toRelative(projectRoot, entry.path)
               const gitStatus = getGitStatus(entry.path, false)
-              const icon = getFileIconSpec(entry.name)
-              const Icon = icon.icon
               const isSelected = selectedFile === relativePath || selectedFile === entry.path
               const dir = parentDir(relativePath)
               return (
@@ -390,7 +386,7 @@ function ProjectFileExplorer({ projectId, projectRoot }: { projectId: string | n
                   )}
                   title={relativePath}
                 >
-                  <Icon className={cn('file-tree-ic', `is-${icon.kind}`)} />
+                  <FileThemeIcon name={entry.name} className="file-tree-ic" />
                   <span className="file-tree-name">{entry.name}</span>
                   {dir && <span className="file-tree-dir">{dir}</span>}
                   {gitStatus && <span className="file-tree-git">{gitStatus}</span>}

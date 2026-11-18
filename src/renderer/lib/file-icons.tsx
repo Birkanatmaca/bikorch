@@ -28,9 +28,9 @@ const ICONS: Record<string, FileIconSpec> = {
   markdown: { Icon: FileText, className: 'text-[#519aba]' },
   txt: { Icon: FileText, className: 'text-text-muted' },
   log: { Icon: FileText, className: 'text-text-muted' },
-  css: { Icon: FileCode, className: 'text-[#563d7c]' },
+  css: { Icon: FileCode, className: 'text-[#b0091f]' },
   scss: { Icon: FileCode, className: 'text-[#c6538c]' },
-  less: { Icon: FileCode, className: 'text-[#1d365d]' },
+  less: { Icon: FileCode, className: 'text-[#312728]' },
   html: { Icon: FileCode, className: 'text-[#e34c26]' },
   htm: { Icon: FileCode, className: 'text-[#e34c26]' },
   xml: { Icon: FileCode, className: 'text-[#e37933]' },
@@ -45,11 +45,11 @@ const ICONS: Record<string, FileIconSpec> = {
   bash: { Icon: FileCog, className: 'text-[#89e051]' },
   ps1: { Icon: FileCog, className: 'text-[#2671be]' },
   java: { Icon: FileCode, className: 'text-[#b07219]' },
-  kt: { Icon: FileCode, className: 'text-[#a97bff]' },
-  kts: { Icon: FileCode, className: 'text-[#a97bff]' },
+  kt: { Icon: FileCode, className: 'text-[#ff3d57]' },
+  kts: { Icon: FileCode, className: 'text-[#ff3d57]' },
   swift: { Icon: FileCode, className: 'text-[#f05138]' },
-  dart: { Icon: FileCode, className: 'text-[#00b4ab]' },
-  php: { Icon: FileCode, className: 'text-[#4f5d95]' },
+  dart: { Icon: FileCode, className: 'text-[#b40018]' },
+  php: { Icon: FileCode, className: 'text-[#cd172f]' },
   rb: { Icon: FileCode, className: 'text-[#701516]' },
   c: { Icon: FileCode, className: 'text-[#555555]' },
   h: { Icon: FileType2, className: 'text-[#555555]' },
@@ -62,19 +62,19 @@ const ICONS: Record<string, FileIconSpec> = {
   ini: { Icon: FileCog, className: 'text-text-muted' },
   env: { Icon: FileCog, className: 'text-[#ecd53f]' },
   lock: { Icon: FileCog, className: 'text-text-muted' },
-  png: { Icon: FileImage, className: 'text-[#a074c4]' },
-  jpg: { Icon: FileImage, className: 'text-[#a074c4]' },
-  jpeg: { Icon: FileImage, className: 'text-[#a074c4]' },
-  gif: { Icon: FileImage, className: 'text-[#a074c4]' },
-  webp: { Icon: FileImage, className: 'text-[#a074c4]' },
-  ico: { Icon: FileImage, className: 'text-[#a074c4]' },
+  png: { Icon: FileImage, className: 'text-[#f5435b]' },
+  jpg: { Icon: FileImage, className: 'text-[#f5435b]' },
+  jpeg: { Icon: FileImage, className: 'text-[#f5435b]' },
+  gif: { Icon: FileImage, className: 'text-[#f5435b]' },
+  webp: { Icon: FileImage, className: 'text-[#f5435b]' },
+  ico: { Icon: FileImage, className: 'text-[#f5435b]' },
   zip: { Icon: FileArchive, className: 'text-[#c9a227]' },
   gz: { Icon: FileArchive, className: 'text-[#c9a227]' }
 }
 
 function specForName(fileName: string): FileIconSpec {
   const lower = fileName.toLowerCase()
-  if (lower === 'dockerfile') return { Icon: FileCog, className: 'text-[#384d54]' }
+  if (lower === 'dockerfile') return { Icon: FileCog, className: 'text-[#382c2f]' }
   if (lower === '.gitignore' || lower === '.gitattributes') {
     return { Icon: FileCog, className: 'text-[#f05032]' }
   }

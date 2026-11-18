@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, FolderOpen, HardDrive, LoaderCircle, RefreshCw, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, FolderOpen, HardDrive, LoaderCircle, RefreshCw, Sparkles, Trash2, X } from 'lucide-react'
 import {
   STALE_PROJECT_DAYS,
   STORAGE_GROUPS,
   STORAGE_GROUP_COPY,
   STORAGE_SAFETY_COPY,
+  type StorageAdvice,
+  type StorageAnalysis,
   type StorageCleanResult,
   type StorageGroup,
   type StorageItem,
@@ -46,10 +48,12 @@ function sum(items: StorageItem[]): number {
 function ItemRow({
   item,
   checked,
+  advice,
   onToggle
 }: {
   item: StorageItem
   checked: boolean
+  advice?: StorageAdvice
   onToggle: () => void
 }): React.JSX.Element {
   const stale = isStaleProjectItem(item)
@@ -64,6 +68,13 @@ function ItemRow({
             {item.lastUsedAt ? <span className={cn(stale && 'storage-stale')}>{age(item.lastUsedAt)}</span> : null}
           </span>
           <span className="storage-row-detail">{item.detail}</span>
+          {advice && (
+            <span className={cn('storage-advice', `is-${advice.verdict}`)}>
+              <Sparkles className="h-3 w-3" aria-hidden />
+              {advice.verdict === 'clean' ? 'Claude: safe to clean' : 'Claude: keep'}
+              {advice.reason ? ` · ${advice.reason}` : ''}
+            </span>
+          )}
         </span>
         <span className="storage-row-size">{formatBytes(item.bytes)}</span>
       </label>
@@ -84,12 +95,14 @@ function GroupSection({
   group,
   items,
   selected,
+  adviceById,
   onToggle,
   onToggleAll
 }: {
   group: StorageGroup
   items: StorageItem[]
   selected: Set<string>
+  adviceById: Map<string, StorageAdvice>
   onToggle: (id: string) => void
   onToggleAll: (ids: string[], on: boolean) => void
 }): React.JSX.Element {
@@ -121,7 +134,7 @@ function GroupSection({
           <p className="storage-group-hint">{copy.description}</p>
           <ul className="storage-list">
             {items.map((item) => (
-              <ItemRow key={item.id} item={item} checked={selected.has(item.id)} onToggle={() => onToggle(item.id)} />
+              <ItemRow key={item.id} item={item} checked={selected.has(item.id)} advice={adviceById.get(item.id)} onToggle={() => onToggle(item.id)} />
             ))}
           </ul>
         </>
@@ -130,7 +143,7 @@ function GroupSection({
   )
 }
 
-/** Disk and cache review: scan, pick, clean. Nothing is selected for you. */
+/** Disk and cache review: scan, pick, clean. Claude can analyze the scan and pre-select what is safe; you always confirm. */
 export function StoragePanel(): React.JSX.Element {
   const [report, setReport] = useState<StorageReport | null>(cachedReport)
   const [scanning, setScanning] = useState(false)
@@ -139,6 +152,9 @@ export function StoragePanel(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [results, setResults] = useState<StorageCleanResult[] | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [analysis, setAnalysis] = useState<StorageAnalysis | null>(null)
+  const [analyzing, setAnalyzing] = useState(false)
+  const adviceById = useMemo(() => new Map((analysis?.advice ?? []).map((entry) => [entry.id, entry])), [analysis])
 
   const items = report?.items ?? []
   const groups = useMemo(
@@ -165,6 +181,22 @@ export function StoragePanel(): React.JSX.Element {
     }
   }
 
+  // Claude reads the scan and picks what is harmless to delete. You still confirm.
+  const analyze = async (): Promise<void> => {
+    setAnalyzing(true)
+    setError(null)
+    try {
+      const next = await window.api.storage.analyze()
+      setAnalysis(next)
+      const cleanable = new Set(next.advice.filter((entry) => entry.verdict === 'clean').map((entry) => entry.id))
+      setSelected(new Set(items.filter((item) => cleanable.has(item.id)).map((item) => item.id)))
+    } catch (analyzeError) {
+      setError(analyzeError instanceof Error ? analyzeError.message : String(analyzeError))
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
   const clean = async (): Promise<void> => {
     setConfirming(false)
     setCleaning(true)
@@ -172,6 +204,7 @@ export function StoragePanel(): React.JSX.Element {
     try {
       setResults(await window.api.storage.clean(chosen.map((item) => item.id)))
       setSelected(new Set())
+      setAnalysis(null)
     } catch (cleanError) {
       setError(cleanError instanceof Error ? cleanError.message : String(cleanError))
     } finally {
@@ -235,12 +268,21 @@ export function StoragePanel(): React.JSX.Element {
             {scanning ? <LoaderCircle className="h-3 w-3 animate-spin" aria-hidden /> : <RefreshCw className="h-3 w-3" aria-hidden />}
             {scanning ? 'Scanning…' : report ? 'Scan again' : 'Scan storage'}
           </Button>
+          {report && items.length > 0 && (
+            <Button size="sm" variant="secondary" disabled={scanning || cleaning || analyzing} onClick={() => void analyze()}>
+              {analyzing ? <LoaderCircle className="h-3 w-3 animate-spin" aria-hidden /> : <Sparkles className="h-3 w-3" aria-hidden />}
+              {analyzing ? 'Claude is analyzing…' : analysis ? 'Analyze again' : 'Analyze with Claude'}
+            </Button>
+          )}
           {report && !scanning && (
             <span className="storage-scanned">
               {formatBytes(sum(items))} in {items.length} items · {Math.max(1, Math.round(report.durationMs / 1000))} s
             </span>
           )}
         </div>
+        {analysis?.summary && (
+          <p className="storage-advice-summary"><Sparkles className="h-3 w-3" aria-hidden /> {analysis.summary}</p>
+        )}
         {report && items.length > 0 && (
           <div className="storage-quick" aria-label="Quick select">
             <button type="button" onClick={() => selectWhere((item) => item.safety === 'safe')}>Safe caches</button>
@@ -283,6 +325,7 @@ export function StoragePanel(): React.JSX.Element {
           group={group}
           items={groupItems}
           selected={selected}
+          adviceById={adviceById}
           onToggle={toggle}
           onToggleAll={toggleAll}
         />

@@ -92,6 +92,16 @@ export function SidebarActivityBar({
         >
           <SquareTerminal className="h-4 w-4" />
         </button>
+        <button
+          type="button"
+          onClick={onSelectMemory}
+          aria-pressed={memoryActive}
+          title={memoryActive ? 'Hide Intelligence' : 'Intelligence'}
+          aria-label={memoryActive ? 'Hide Intelligence' : 'Show Intelligence'}
+          className={cn('glass-icon-btn h-9 w-9', memoryActive && 'glass-icon-btn-active')}
+        >
+          <Brain className="h-4 w-4" />
+        </button>
       </div>
       <span className="activity-rail-divider" aria-hidden="true" />
       <div className="activity-rail-group" aria-label="Machine">
@@ -130,16 +140,6 @@ export function SidebarActivityBar({
               className={cn('glass-icon-btn h-9 w-9', apiKeysActive && 'glass-icon-btn-active')}
             >
               <KeyRound className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onSelectMemory}
-              aria-pressed={memoryActive}
-              title={memoryActive ? 'Hide Intelligence' : 'Show Intelligence'}
-              aria-label={memoryActive ? 'Hide Intelligence' : 'Show Intelligence'}
-              className={cn('glass-icon-btn h-9 w-9', memoryActive && 'glass-icon-btn-active')}
-            >
-              <Brain className="h-4 w-4" />
             </button>
             <button
               type="button"

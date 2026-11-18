@@ -48,18 +48,36 @@ export interface SystemMetrics {
   topProcesses: SystemProcess[]
 }
 
+/** One cheap live reading, taken about once a second while Home is on screen. */
+export interface PulseSample {
+  collectedAt: number
+  cpuPercent: number
+  /** Busy percent per logical core. */
+  cores: number[]
+  load1: number
+  cpus: number
+  /** Bytes per second over the network interfaces; null where it cannot be read. */
+  netRxBps: number | null
+  netTxBps: number | null
+}
+
 export const DASHBOARD_IPC = {
+  PULSE: 'dashboard:pulse',
   SYSTEM: 'dashboard:system',
   CLAUDE_ACTIVITY: 'dashboard:claude-activity',
   GIT_ACTIVITY: 'dashboard:git-activity'
 } as const
 
-export const HOME_WIDGETS = ['today', 'claude', 'sessions', 'system', 'servers', 'tokens', 'git', 'projects'] as const
+export const HOME_WIDGETS = ['today', 'pulse', 'cores', 'network', 'agents', 'claude', 'sessions', 'system', 'servers', 'tokens', 'git', 'projects'] as const
 
 export type HomeWidgetId = (typeof HOME_WIDGETS)[number]
 
 export const HOME_WIDGET_COPY: Record<HomeWidgetId, { title: string; description: string }> = {
   today: { title: 'Today', description: 'Prompts, tokens, commits and your streak at a glance.' },
+  pulse: { title: 'CPU pulse', description: 'Live CPU and load trace, one beat per second.' },
+  cores: { title: 'Cores', description: 'Live load on every CPU core.' },
+  network: { title: 'Network', description: 'Live download and upload throughput.' },
+  agents: { title: 'Agent heartbeat', description: 'How many agent sessions are working, beat by beat.' },
   claude: { title: 'Claude limits', description: 'Accounts, plan and how much of each limit is used.' },
   sessions: { title: 'Live sessions', description: 'Every open Claude and terminal session across projects.' },
   system: { title: 'This Mac', description: 'CPU, memory, heat and the processes using the most.' },
@@ -85,13 +103,16 @@ export const HOME_MIN_SIZE = { w: 2, h: 2 } as const
 
 export const DEFAULT_HOME_LAYOUT: HomeWidgetRect[] = [
   { id: 'today', x: 0, y: 0, w: 12, h: 2 },
-  { id: 'claude', x: 0, y: 2, w: 3, h: 5 },
-  { id: 'sessions', x: 3, y: 2, w: 6, h: 3 },
-  { id: 'system', x: 9, y: 2, w: 3, h: 6 },
-  { id: 'tokens', x: 3, y: 5, w: 6, h: 4 },
-  { id: 'servers', x: 0, y: 7, w: 3, h: 5 },
-  { id: 'git', x: 3, y: 9, w: 6, h: 3 },
-  { id: 'projects', x: 9, y: 8, w: 3, h: 4 }
+  { id: 'pulse', x: 0, y: 2, w: 5, h: 3 },
+  { id: 'cores', x: 5, y: 2, w: 3, h: 3 },
+  { id: 'network', x: 8, y: 2, w: 4, h: 3 },
+  { id: 'agents', x: 0, y: 5, w: 4, h: 3 },
+  { id: 'sessions', x: 4, y: 5, w: 5, h: 3 },
+  { id: 'system', x: 9, y: 5, w: 3, h: 3 },
+  { id: 'tokens', x: 0, y: 8, w: 5, h: 4 },
+  { id: 'git', x: 5, y: 8, w: 4, h: 2 },
+  { id: 'projects', x: 5, y: 10, w: 4, h: 2 },
+  { id: 'claude', x: 9, y: 8, w: 3, h: 4 }
 ]
 
 /** Keeps a rectangle whole and inside the grid. */

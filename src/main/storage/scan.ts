@@ -37,6 +37,10 @@ const SIZE_CONCURRENCY = 4
 let lastScan = new Map<string, ScannedItem>()
 let running: Promise<StorageReport> | null = null
 
+export function scannedItems(): ScannedItem[] {
+  return [...lastScan.values()]
+}
+
 export function scannedItem(id: string): ScannedItem | undefined {
   return lastScan.get(id)
 }

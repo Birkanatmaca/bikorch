@@ -104,7 +104,7 @@ function UsageRing({
 }): React.JSX.Element {
   const left = remaining === null ? null : Math.max(0, Math.min(100, remaining))
   const shown = left === null ? null : display === 'used' ? 100 - left : left
-  const color = left === null ? '#3a414c' : usageColor(left)
+  const color = left === null ? '#362a2d' : usageColor(left)
   const size = 42
   const stroke = 3
   const radius = (size - stroke) / 2

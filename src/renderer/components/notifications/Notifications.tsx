@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertTriangle, Bell, CheckCircle2, ClipboardList, MessageCircleQuestion, X } from 'lucide-react'
 import { useNotificationStore, type AppNotice, type AppNoticeKind } from '@renderer/stores/notification-store'
 import { useWorkspaceStore } from '@renderer/stores/workspace-store'
@@ -153,11 +154,26 @@ export function NotificationCenter(): React.JSX.Element {
   const setOpen = useNotificationStore((state) => state.setCenterOpen)
   const unread = notices.filter((notice) => !notice.read).length
   const rootRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null)
+
+  // The panel lives on <body> so no header or workspace layer can cover it.
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = (): void => {
+      const rect = rootRef.current?.getBoundingClientRect()
+      if (rect) setAnchor({ top: Math.round(rect.bottom + 8), right: Math.max(8, Math.round(window.innerWidth - rect.right)) })
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
     const onPointer = (event: PointerEvent): void => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') setOpen(false)
@@ -182,8 +198,8 @@ export function NotificationCenter(): React.JSX.Element {
         <Bell className="h-3.5 w-3.5" aria-hidden />
         {unread > 0 && <span className="app-notice-badge">{unread > 9 ? '9+' : unread}</span>}
       </button>
-      {open && (
-        <div className="app-notice-panel" role="dialog" aria-label="Notifications">
+      {open && anchor && createPortal(
+        <div ref={panelRef} className="app-notice-panel" role="dialog" aria-label="Notifications" style={{ top: anchor.top, right: anchor.right }}>
           <div className="app-notice-panel-head">
             <span>Notifications</span>
             {notices.length > 0 && (
@@ -211,7 +227,8 @@ export function NotificationCenter(): React.JSX.Element {
               ))}
             </ul>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

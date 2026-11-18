@@ -64,8 +64,22 @@ export interface StorageCleanResult {
 export const STORAGE_IPC = {
   SCAN: 'storage:scan',
   CLEAN: 'storage:clean',
-  REVEAL: 'storage:reveal'
+  REVEAL: 'storage:reveal',
+  ANALYZE: 'storage:analyze'
 } as const
+
+/** Claude's call on one scanned item. It only ever advises; the user still confirms. */
+export interface StorageAdvice {
+  id: string
+  verdict: 'clean' | 'keep'
+  reason: string
+}
+
+export interface StorageAnalysis {
+  analyzedAt: number
+  summary: string
+  advice: StorageAdvice[]
+}
 
 /** Days without changes after which a project's dependencies count as stale. */
 export const STALE_PROJECT_DAYS = 30

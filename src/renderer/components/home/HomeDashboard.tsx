@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   CalendarDays,
+  Bot,
+  Gauge,
+  Network,
   Cpu,
   FolderKanban,
   GitBranch,
@@ -40,11 +43,16 @@ import {
   useClaudeActivity,
   useGitActivity
 } from './widgets'
+import { AgentsWidget, CoresWidget, NetworkWidget, PulseWidget } from './live-widgets'
 
-const LAYOUT_KEY = 'bikorch.home.canvas'
+const LAYOUT_KEY = 'bikorch.home.canvas.v2'
 
 const WIDGET_ICON: Record<HomeWidgetId, LucideIcon> = {
   today: CalendarDays,
+  pulse: Activity,
+  cores: Gauge,
+  network: Network,
+  agents: Bot,
   claude: Sparkles,
   sessions: TerminalSquare,
   system: Cpu,
@@ -56,6 +64,10 @@ const WIDGET_ICON: Record<HomeWidgetId, LucideIcon> = {
 
 const WIDGET_TONE: Record<HomeWidgetId, string> = {
   today: 'tone-violet',
+  pulse: 'tone-violet',
+  cores: 'tone-teal',
+  network: 'tone-sky',
+  agents: 'tone-violet',
   claude: 'tone-coral',
   sessions: 'tone-green',
   system: 'tone-teal',
@@ -68,6 +80,10 @@ const WIDGET_TONE: Record<HomeWidgetId, string> = {
 /** Default size when a hidden widget is added back. */
 const ADD_SIZE: Record<HomeWidgetId, { w: number; h: number }> = {
   today: { w: 12, h: 2 },
+  pulse: { w: 5, h: 3 },
+  cores: { w: 3, h: 3 },
+  network: { w: 4, h: 3 },
+  agents: { w: 4, h: 3 },
   claude: { w: 3, h: 5 },
   sessions: { w: 6, h: 3 },
   system: { w: 3, h: 6 },
@@ -94,31 +110,72 @@ function writeLayout(layout: HomeWidgetRect[]): void {
   }
 }
 
+/** Last `count` local days, oldest first. */
+function lastDays(count: number): string[] {
+  return Array.from({ length: count }, (_value, index) => {
+    const date = new Date()
+    date.setDate(date.getDate() - (count - 1 - index))
+    return dayKey(date)
+  })
+}
+
+function Spark({ values }: { values: number[] }): React.JSX.Element {
+  const max = Math.max(1, ...values)
+  const step = 100 / Math.max(1, values.length - 1)
+  const points = values.map((value, index) => `${(index * step).toFixed(2)},${(26 - (value / max) * 22).toFixed(2)}`)
+  return (
+    <svg className="hud-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden>
+      <polygon points={`0,28 ${points.join(' ')} 100,28`} className="hud-spark-fill" />
+      <polyline points={points.join(' ')} className="hud-spark-line" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+function Delta({ now, before }: { now: number; before: number }): React.JSX.Element | null {
+  if (now === before) return <span className="hud-delta is-flat">= same as yesterday</span>
+  const up = now > before
+  return <span className={cn('hud-delta', up ? 'is-up' : 'is-down')}>{up ? '▲' : '▼'} {compactNumber(Math.abs(now - before))} vs yesterday</span>
+}
+
+function HudCell(props: { tone: string; label: string; value: string; unit?: string; spark?: number[]; foot: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className={cn('hud-cell', props.tone)}>
+      <small>{props.label}</small>
+      <strong>{props.value}{props.unit && <em>{props.unit}</em>}</strong>
+      <div className="hud-foot">{props.foot}</div>
+      {props.spark && <Spark values={props.spark} />}
+    </div>
+  )
+}
+
 function TodayWidget({ activity, git }: { activity: ClaudeActivity | null; git: GitActivity | null }): React.JSX.Element {
   const sessions = useTerminalStore((state) => state.sessions)
-  const today = activity?.days.find((day) => day.date === dayKey(new Date()))
+  const days = useMemo(() => lastDays(14), [])
+  const byDate = useMemo(() => new Map((activity?.days ?? []).map((day) => [day.date, day])), [activity])
   const working = Object.values(sessions).filter((status) => status === 'busy' || status === 'starting').length
-  const weekCommits = useMemo(() => {
-    if (!git) return 0
-    let total = 0
-    for (let index = 0; index < 7; index += 1) {
-      const date = new Date()
-      date.setDate(date.getDate() - index)
-      total += git.days[dayKey(date)] ?? 0
-    }
-    return total
-  }, [git])
-  const promptStreak = useMemo(
-    () => streaks(Object.fromEntries((activity?.days ?? []).map((day) => [day.date, day.prompts]))).current,
+  const open = Object.keys(sessions).length
+  const prompts = days.map((date) => byDate.get(date)?.prompts ?? 0)
+  const tokens = days.map((date) => byDate.get(date)?.outputTokens ?? 0)
+  const commits = days.map((date) => git?.days[date] ?? 0)
+  const weekCommits = commits.slice(-7).reduce((sum, value) => sum + value, 0)
+  const streak = useMemo(
+    () => streaks(Object.fromEntries((activity?.days ?? []).map((day) => [day.date, day.prompts]))),
     [activity]
   )
+  const at = (list: number[], from: number): number => list[list.length - from] ?? 0
+  const now = new Date()
   return (
-    <div className="home-today">
-      <div className="home-stat tone-violet"><small>Prompts today</small><strong>{today?.prompts ?? 0}</strong></div>
-      <div className="home-stat tone-coral"><small>Output tokens today</small><strong>{compactNumber(today?.outputTokens ?? 0)}</strong></div>
-      <div className="home-stat tone-green"><small>Commits this week</small><strong>{weekCommits}</strong></div>
-      <div className="home-stat tone-amber"><small>Prompt streak</small><strong>{promptStreak}<em>days</em></strong></div>
-      <div className="home-stat tone-teal"><small>Working now</small><strong>{working}<em>sessions</em></strong></div>
+    <div className="hud">
+      <div className="hud-clock">
+        <small>{now.toLocaleDateString(undefined, { weekday: 'long' })}</small>
+        <strong>{now.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}</strong>
+        <span className={cn('hud-status', working > 0 && 'is-live')}><i />{working > 0 ? 'AGENTS ACTIVE' : 'ALL QUIET'}</span>
+      </div>
+      <HudCell tone="tone-violet" label="Prompts today" value={String(at(prompts, 1))} spark={prompts} foot={<Delta now={at(prompts, 1)} before={at(prompts, 2)} />} />
+      <HudCell tone="tone-teal" label="Output tokens" value={compactNumber(at(tokens, 1))} spark={tokens} foot={<Delta now={at(tokens, 1)} before={at(tokens, 2)} />} />
+      <HudCell tone="tone-sky" label="Commits · 7d" value={String(weekCommits)} spark={commits} foot={<span className="hud-delta is-flat">{at(commits, 1)} today</span>} />
+      <HudCell tone="tone-amber" label="Prompt streak" value={String(streak.current)} unit="days" foot={<span className="hud-delta is-flat">best {streak.longest}d</span>} />
+      <HudCell tone="tone-green" label="Working now" value={String(working)} unit="agents" foot={<span className="hud-delta is-flat">{open} session{open === 1 ? '' : 's'} open</span>} />
     </div>
   )
 }
@@ -213,6 +270,10 @@ export function HomeDashboard(): React.JSX.Element {
   const renderWidget = (id: HomeWidgetId): React.JSX.Element => {
     switch (id) {
       case 'today': return <TodayWidget activity={activity} git={git} />
+      case 'pulse': return <PulseWidget />
+      case 'cores': return <CoresWidget />
+      case 'network': return <NetworkWidget />
+      case 'agents': return <AgentsWidget />
       case 'claude': return <ClaudeLimitsWidget />
       case 'sessions': return <SessionsWidget />
       case 'system': return <SystemWidget />
@@ -229,6 +290,7 @@ export function HomeDashboard(): React.JSX.Element {
     return (
       <article
         key={rect.id}
+        data-widget={rect.id}
         className={cn('home-widget', WIDGET_TONE[rect.id], active && 'is-active', onCanvas ? 'is-placed' : `is-stacked stack-${rect.id}`)}
         style={onCanvas ? {
           left: `${(rect.x / HOME_GRID.columns) * 100}%`,

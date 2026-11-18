@@ -1,19 +1,30 @@
 import { useEffect, useState } from 'react'
-import { Pencil, Plus, RefreshCw, Server, Trash2, X } from 'lucide-react'
+import { ChevronDown, HardDrive, Pencil, Plus, RefreshCw, Server, Trash2, X } from 'lucide-react'
 import { sshTargetLabel, type RemoteServer, type RemoteServerDraft } from '@shared/contracts/servers'
 import { OPEN_SERVERS_EVENT } from '@renderer/lib/app-events'
 import { useServerStore } from '@renderer/stores/server-store'
 import { useServerHealthStore, watchServerHealth } from '@renderer/stores/server-health-store'
 import { HealthDot, ServerHealthDetails } from '@renderer/components/servers/ServerHealthView'
 import { useWorkspaceStore } from '@renderer/stores/workspace-store'
+import { StoragePanel } from '@renderer/components/storage/StoragePanel'
+import { cn } from '@renderer/lib/utils'
 
 const OPEN_KEY = 'bikorch.serverDockOpen'
+const CLEANUP_KEY = 'bikorch.serverDockCleanupOpen'
 
 const EMPTY_DRAFT: RemoteServerDraft = { name: '', user: '', host: '', port: '' }
 
 function readDockOpen(): boolean {
   try {
     return window.localStorage.getItem(OPEN_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+function readCleanupOpen(): boolean {
+  try {
+    return window.localStorage.getItem(CLEANUP_KEY) !== '0'
   } catch {
     return true
   }
@@ -36,6 +47,7 @@ export function ServerDock(): React.JSX.Element {
   const syncServerPanels = useWorkspaceStore((state) => state.syncServerPanels)
   const closeServerPanels = useWorkspaceStore((state) => state.closeServerPanels)
   const [open, setOpen] = useState(readDockOpen)
+  const [cleanupOpen, setCleanupOpen] = useState(readCleanupOpen)
   const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<RemoteServerDraft>(EMPTY_DRAFT)
@@ -225,6 +237,32 @@ export function ServerDock(): React.JSX.Element {
         {servers.length > 0 && (
           <p className="server-dock-note">An open session keeps its connection until you close that terminal.</p>
         )}
+
+        <section className={cn('server-dock-cleanup', cleanupOpen && 'is-open')} aria-label="System cleanup">
+          <button
+            type="button"
+            className="server-dock-cleanup-head"
+            aria-expanded={cleanupOpen}
+            onClick={() => {
+              const next = !cleanupOpen
+              setCleanupOpen(next)
+              try {
+                window.localStorage.setItem(CLEANUP_KEY, next ? '1' : '0')
+              } catch {
+                // The section still toggles without a saved preference.
+              }
+            }}
+          >
+            <HardDrive className="h-4 w-4" aria-hidden />
+            <strong>System cleanup</strong>
+            <ChevronDown className="server-dock-cleanup-chevron h-3.5 w-3.5" aria-hidden />
+          </button>
+          {cleanupOpen && (
+            <div className="server-dock-cleanup-body">
+              <StoragePanel />
+            </div>
+          )}
+        </section>
       </div>
     </section>
   )

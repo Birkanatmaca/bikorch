@@ -205,7 +205,7 @@ function AutomationCreateForm({ onCancel }: { onCancel: () => void }): React.JSX
             className={cn(
               'rounded-md border px-2 py-1 text-[11px] transition-colors',
               scheduleKind === kind
-                ? 'border-purple-400/40 bg-purple-400/10 text-purple-200'
+                ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200'
                 : 'border-white/10 text-text-muted hover:text-text-secondary'
             )}
           >
@@ -238,7 +238,7 @@ function AutomationCreateForm({ onCancel }: { onCancel: () => void }): React.JSX
               className={cn(
                 'rounded px-1.5 py-0.5 text-[10px]',
                 weekdayFlags[index]
-                  ? 'bg-purple-400/20 text-purple-200'
+                  ? 'bg-emerald-400/20 text-emerald-200'
                   : 'bg-white/5 text-text-muted'
               )}
             >
@@ -369,7 +369,7 @@ function AutomationCard({ automation }: { automation: AutomationDefinition }): R
           onClick={() => void handleToggleEnabled()}
           className={cn(
             'shrink-0 rounded-md p-1.5',
-            automation.enabled ? 'text-purple-200' : 'text-text-muted'
+            automation.enabled ? 'text-emerald-200' : 'text-text-muted'
           )}
           title={automation.enabled ? 'Pause' : 'Enable'}
           aria-label={automation.enabled ? 'Pause automation' : 'Enable automation'}

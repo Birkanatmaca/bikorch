@@ -177,9 +177,9 @@ import {
   type ResourceProcessSnapshot,
   type ResourceProfile
 } from '@shared/contracts/resources'
-import { DASHBOARD_IPC, type ClaudeActivity, type GitActivity, type SystemMetrics } from '@shared/contracts/dashboard'
+import { DASHBOARD_IPC, type ClaudeActivity, type GitActivity, type PulseSample, type SystemMetrics } from '@shared/contracts/dashboard'
 import { SERVER_HEALTH_IPC, type ServerHealth } from '@shared/contracts/server-health'
-import { STORAGE_IPC, type StorageCleanResult, type StorageReport } from '@shared/contracts/storage'
+import { STORAGE_IPC, type StorageAnalysis, type StorageCleanResult, type StorageReport } from '@shared/contracts/storage'
 import {
   SIMULATOR_IPC,
   type SimulatorButton,
@@ -473,6 +473,7 @@ export interface ResourcesApi {
 }
 
 export interface DashboardApi {
+  pulse: () => Promise<PulseSample>
   system: () => Promise<SystemMetrics>
   claudeActivity: () => Promise<ClaudeActivity>
   gitActivity: (force?: boolean) => Promise<GitActivity>
@@ -486,6 +487,7 @@ export interface StorageApi {
   scan: () => Promise<StorageReport>
   clean: (ids: string[]) => Promise<StorageCleanResult[]>
   reveal: (id: string) => Promise<void>
+  analyze: () => Promise<StorageAnalysis>
 }
 
 export interface SimulatorApi {
@@ -862,6 +864,7 @@ const resourcesApi: ResourcesApi = {
 }
 
 const dashboardApi: DashboardApi = {
+  pulse: () => ipcRenderer.invoke(DASHBOARD_IPC.PULSE),
   system: () => ipcRenderer.invoke(DASHBOARD_IPC.SYSTEM),
   claudeActivity: () => ipcRenderer.invoke(DASHBOARD_IPC.CLAUDE_ACTIVITY),
   gitActivity: (force) => ipcRenderer.invoke(DASHBOARD_IPC.GIT_ACTIVITY, force === true)
@@ -874,7 +877,8 @@ const serverHealthApi: ServerHealthApi = {
 const storageApi: StorageApi = {
   scan: () => ipcRenderer.invoke(STORAGE_IPC.SCAN),
   clean: (ids) => ipcRenderer.invoke(STORAGE_IPC.CLEAN, ids),
-  reveal: (id) => ipcRenderer.invoke(STORAGE_IPC.REVEAL, id)
+  reveal: (id) => ipcRenderer.invoke(STORAGE_IPC.REVEAL, id),
+  analyze: () => ipcRenderer.invoke(STORAGE_IPC.ANALYZE)
 }
 
 const simulatorApi: SimulatorApi = {

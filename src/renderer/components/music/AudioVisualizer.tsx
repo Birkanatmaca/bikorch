@@ -18,7 +18,7 @@ function drawPioneer(
   peaks: number[]
 ): void {
   ctx.clearRect(0, 0, width, height)
-  ctx.fillStyle = '#0a0c10'
+  ctx.fillStyle = '#0a0809'
   ctx.fillRect(0, 0, width, height)
 
   const cols = getVisualizerBarCount()

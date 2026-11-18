@@ -34,7 +34,7 @@ export function SidebarToolsGroup({
   const tasksActive = isOpen && view === 'tasks'
   const musicActive = isOpen && view === 'music'
   const timerActive = isOpen && view === 'timer'
-  const inGroup = ['tasks', 'music', 'timer', 'clis', 'apiKeys', 'memory', 'profile'].includes(view)
+  const inGroup = ['tasks', 'music', 'timer', 'clis', 'apiKeys', 'profile'].includes(view)
   const [expanded, setExpanded] = useState(() => inGroup)
   const musicPlaying = useMusicStore((state) => state.status === 'playing')
   const timerSession = useTimerStore((state) => state.session)

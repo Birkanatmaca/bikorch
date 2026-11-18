@@ -84,9 +84,9 @@ async function renderFramedDevice(guest: GuestWebview, device: DeviceSpec): Prom
   const frameRadius = android ? 31 : 39
   roundedRect(context, 1, 1, width - 2, height - 2, frameRadius)
   const shell = context.createLinearGradient(0, 0, width, height)
-  shell.addColorStop(0, android ? '#333841' : '#30343d')
-  shell.addColorStop(0.52, '#090b0f')
-  shell.addColorStop(1, android ? '#292e36' : '#393e48')
+  shell.addColorStop(0, android ? '#2f2526' : '#2c2324')
+  shell.addColorStop(0.52, '#0a0808')
+  shell.addColorStop(1, android ? '#261e20' : '#34292b')
   context.fillStyle = shell
   context.fill()
   context.strokeStyle = 'rgba(255,255,255,0.22)'
@@ -103,7 +103,7 @@ async function renderFramedDevice(guest: GuestWebview, device: DeviceSpec): Prom
   context.drawImage(screen, screenX, screenY, screenWidth, screenHeight)
   context.restore()
 
-  context.fillStyle = '#050608'
+  context.fillStyle = '#050404'
   if (android) {
     context.beginPath()
     context.arc(width / 2, 22, 5, 0, Math.PI * 2)

@@ -109,6 +109,14 @@ export function startPtyActivityWatch(): () => void {
     if (state.activeProjectId && state.activeProjectId !== prev.activeProjectId) {
       useActivityAttentionStore.getState().clearProject(state.activeProjectId)
     }
+    if (prev.homeVisible && !state.homeVisible && state.activeProjectId) {
+      useActivityAttentionStore.getState().clearProject(state.activeProjectId)
+    }
+    if (state.workspaces !== prev.workspaces) {
+      const live = new Set<string>()
+      for (const workspace of Object.values(state.workspaces)) for (const panel of workspace.panels) live.add(panel.id)
+      useActivityAttentionStore.getState().prune(live)
+    }
     for (const project of prev.projects) {
       if (!state.projects.some((item) => item.id === project.id)) {
         useActivityAttentionStore.getState().clearProject(project.id)
@@ -116,7 +124,17 @@ export function startPtyActivityWatch(): () => void {
     }
   })
 
+  // Coming back to the window counts as seeing the finished work in the open project.
+  const markSeen = (): void => {
+    const { activeProjectId, homeVisible } = useWorkspaceStore.getState()
+    if (activeProjectId && !homeVisible && document.hasFocus()) {
+      useActivityAttentionStore.getState().clearProject(activeProjectId)
+    }
+  }
+  window.addEventListener('focus', markSeen)
+
   return () => {
+    window.removeEventListener('focus', markSeen)
     started = false
     unsubscribePty?.()
     unsubscribePty = null
