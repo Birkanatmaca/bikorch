@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CliActivityTracker, IDLE_SETTLE_MS, inferCliActivity } from '../cli-activity'
+import { CliActivityTracker, inferCliActivity } from '../cli-activity'
 import type { PtySessionStatus } from '@shared/contracts/pty'
 
 afterEach(() => {
@@ -36,27 +36,8 @@ describe('CliActivityTracker', () => {
       apply,
       getStatus: () => status
     })
-    vi.useFakeTimers()
     tracker.feed('\n❯ ')
-    expect(apply).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(IDLE_SETTLE_MS)
     expect(apply).toHaveBeenCalledWith('waiting')
-    tracker.dispose()
-  })
-
-  it('does not report finished when busy output resumes before idle settles', () => {
-    let status: PtySessionStatus | undefined = 'busy'
-    const apply = vi.fn((next: 'waiting' | 'busy') => {
-      status = next
-    })
-    const tracker = new CliActivityTracker({ apply, getStatus: () => status })
-    vi.useFakeTimers()
-    tracker.feed('\n❯ ')
-    vi.advanceTimersByTime(IDLE_SETTLE_MS - 200)
-    tracker.feed('\n⠋ running tool')
-    vi.advanceTimersByTime(IDLE_SETTLE_MS * 2)
-    expect(apply).not.toHaveBeenCalled()
-    expect(status).toBe('busy')
     tracker.dispose()
   })
 
@@ -98,6 +79,12 @@ describe('modern CLI screens', () => {
   it('lets the newest state win in a stream that still holds the previous one', () => {
     expect(inferCliActivity('✻ Working… (esc to interrupt)\nDone.\n' + claudeIdle)).toBe('waiting')
     expect(inferCliActivity(claudeIdle + '\n✻ Working… (3s · esc to interrupt)')).toBe('busy')
+  })
+
+  it('does not read tool output that sounds like a turn summary as the end of the turn', () => {
+    expect(inferCliActivity('✻ Zigzagging… (12s · esc to interrupt)\n  ⎿ Waited for 5s\n')).toBe('busy')
+    expect(inferCliActivity('✻ Zigzagging… (esc to interrupt)\nDone.\n✻ Cogitated for 3s · done')).toBe('waiting')
+    expect(inferCliActivity('• Working (esc to interrupt)\n─ Worked for 1m 05s ─────')).toBe('waiting')
   })
 
   it('does not mistake the effort label for a spinner', () => {

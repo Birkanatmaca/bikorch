@@ -1,10 +1,14 @@
 import { create } from 'zustand'
 import type { ProcessFinishOutcome } from '@renderer/lib/project-activity'
 import { noteCliFinished } from '@renderer/lib/notification-feed'
+import { isWindowInactive } from '@renderer/lib/window-activity'
 import { useWorkspaceStore } from '@renderer/stores/workspace-store'
 
-/** How long a finished tab stays marked while you are already looking at that project. */
-const SEEN_CLEAR_MS = 4000
+/**
+ * "Finished while you were not looking." A notice belongs to one panel and
+ * stays until the user actually looks at that panel, not merely opens its
+ * project, so every finished session can still be found inside a project.
+ */
 
 export interface ProcessNotice {
   id: string
@@ -18,32 +22,54 @@ export interface ProcessNotice {
 
 interface ActivityAttentionStore {
   attentionByProject: Record<string, ProcessNotice[]>
+  /** The panel last focused in each project's workspace. */
+  focusedByProject: Record<string, string>
   noteFinish: (input: {
     projectId: string
     panelId: string
     projectName: string
     title: string
     outcome: ProcessFinishOutcome
-  }, options?: { notify?: boolean }) => void
+  }, options?: { notify?: boolean }) => string | null
+  /** The user focused a panel: it is seen, and its notice goes away. */
+  noteFocus: (projectId: string, panelId: string) => void
+  clearPanel: (panelId: string) => void
+  /** Drops notices that have no panel to look at (Manager runs). */
+  clearDetached: (projectId: string) => void
   clearProject: (projectId: string) => void
-  /** Drops notices for panels that no longer exist. */
-  prune: (livePanelIds: Set<string>) => void
 }
 
-export const useActivityAttentionStore = create<ActivityAttentionStore>((set) => ({
+/** True when the user can see this panel right now. */
+export function isPanelInView(projectId: string, panelId: string): boolean {
+  const workspace = useWorkspaceStore.getState()
+  return (
+    !workspace.homeVisible &&
+    workspace.activeProjectId === projectId &&
+    useActivityAttentionStore.getState().focusedByProject[projectId] === panelId &&
+    !isWindowInactive()
+  )
+}
+
+function withoutPanel(attentionByProject: Record<string, ProcessNotice[]>, panelId: string): Record<string, ProcessNotice[]> | null {
+  let changed = false
+  const next: Record<string, ProcessNotice[]> = {}
+  for (const [projectId, notices] of Object.entries(attentionByProject)) {
+    const kept = notices.filter((notice) => notice.panelId !== panelId)
+    if (kept.length !== notices.length) changed = true
+    if (kept.length > 0) next[projectId] = kept
+  }
+  return changed ? next : null
+}
+
+export const useActivityAttentionStore = create<ActivityAttentionStore>((set, get) => ({
   attentionByProject: {},
+  focusedByProject: {},
 
   noteFinish: (input, options = {}) => {
+    // Work that finished in front of the user needs no reminder.
+    if (isPanelInView(input.projectId, input.panelId)) return null
     const at = Date.now()
-    const notice: ProcessNotice = {
-      id: `${input.panelId}:${at}`,
-      projectId: input.projectId,
-      panelId: input.panelId,
-      projectName: input.projectName,
-      title: input.title,
-      outcome: input.outcome,
-      at
-    }
+    const notice: ProcessNotice = { id: `${input.panelId}:${at}`, ...input, at }
     set((state) => {
       const existing = state.attentionByProject[input.projectId] ?? []
       return {
@@ -53,49 +79,46 @@ export const useActivityAttentionStore = create<ActivityAttentionStore>((set) =>
         }
       }
     })
-    // You are watching this project right now: the mark is an echo, not an unseen result.
-    const workspace = useWorkspaceStore.getState()
-    if (workspace.activeProjectId === input.projectId && !workspace.homeVisible && document.hasFocus()) {
-      window.setTimeout(() => {
-        set((state) => {
-          const list = state.attentionByProject[input.projectId]
-          if (!list?.some((item) => item.id === notice.id)) return state
-          const rest = list.filter((item) => item.id !== notice.id)
-          const { [input.projectId]: _drop, ...others } = state.attentionByProject
-          return { attentionByProject: rest.length > 0 ? { ...others, [input.projectId]: rest } : others }
-        })
-      }, SEEN_CLEAR_MS)
-    }
-    if (options.notify !== false) {
-      noteCliFinished({
-        projectId: notice.projectId,
-        projectName: notice.projectName,
-        panelId: notice.panelId,
-        title: notice.title,
-        outcome: notice.outcome
-      })
-    }
+    if (options.notify === false) return null
+    return noteCliFinished({
+      projectId: notice.projectId,
+      projectName: notice.projectName,
+      panelId: notice.panelId,
+      title: notice.title,
+      outcome: notice.outcome
+    }).id
   },
 
-  prune: (livePanelIds) => {
+  noteFocus: (projectId, panelId) => {
+    if (get().focusedByProject[projectId] !== panelId) {
+      set((state) => ({ focusedByProject: { ...state.focusedByProject, [projectId]: panelId } }))
+    }
+    get().clearPanel(panelId)
+  },
+
+  clearPanel: (panelId) => {
+    const next = withoutPanel(get().attentionByProject, panelId)
+    if (next) set({ attentionByProject: next })
+  },
+
+  clearDetached: (projectId) => {
+    const panels = new Set((useWorkspaceStore.getState().workspaces[projectId]?.panels ?? []).map((panel) => panel.id))
+    const notices = get().attentionByProject[projectId]
+    if (!notices) return
+    const kept = notices.filter((notice) => panels.has(notice.panelId))
+    if (kept.length === notices.length) return
     set((state) => {
-      let changed = false
-      const next: Record<string, ProcessNotice[]> = {}
-      for (const [projectId, notices] of Object.entries(state.attentionByProject)) {
-        // Manager runs use synthetic panel ids; they are cleared by visiting the project.
-        const kept = notices.filter((notice) => notice.panelId.startsWith('secretary:') || livePanelIds.has(notice.panelId))
-        if (kept.length !== notices.length) changed = true
-        if (kept.length > 0) next[projectId] = kept
-      }
-      return changed ? { attentionByProject: next } : state
+      const { [projectId]: _old, ...rest } = state.attentionByProject
+      return { attentionByProject: kept.length > 0 ? { ...rest, [projectId]: kept } : rest }
     })
   },
 
   clearProject: (projectId) => {
     set((state) => {
-      if (!state.attentionByProject[projectId]) return state
+      if (!state.attentionByProject[projectId] && !state.focusedByProject[projectId]) return state
       const { [projectId]: _removed, ...attentionByProject } = state.attentionByProject
-      return { attentionByProject }
+      const { [projectId]: _focus, ...focusedByProject } = state.focusedByProject
+      return { attentionByProject, focusedByProject }
     })
   }
 }))
