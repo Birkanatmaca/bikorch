@@ -137,9 +137,12 @@ export async function collectDiskSnapshot(): Promise<ResourceDiskSnapshot> {
 /** HTTP caches only: cookies, local storage, CLI credentials and downloads remain intact. */
 export async function clearBrowserCaches(): Promise<number> {
   const before = await clearableBrowserCacheBytes()
+  // Electron's clearCache can wait forever on a busy session; give each one a short budget.
+  const budget = <T,>(work: Promise<T>): Promise<void> =>
+    Promise.race([work.then(() => undefined), new Promise<void>((resolve) => setTimeout(resolve, 15_000))])
   await Promise.all(webSessions().map(async (item) => {
-    await item.clearCache()
-    await item.clearCodeCaches({})
+    await budget(item.clearCache())
+    await budget(item.clearCodeCaches({}))
   }))
   return Math.max(0, before - await clearableBrowserCacheBytes())
 }

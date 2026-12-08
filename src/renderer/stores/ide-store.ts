@@ -76,6 +76,8 @@ function workspaceRootFor(projectId: string): string | null {
 }
 
 function collapseSidebarForActiveProject(): void {
+  // On wide windows the sidebar docks beside the editor, so it has no reason to get out of the way.
+  if (typeof window !== 'undefined' && window.innerWidth >= 821) return
   const projectId = useWorkspaceStore.getState().activeProjectId
   if (projectId) useWorkspaceStore.getState().collapseLeftSidebar(projectId)
 }

@@ -14,6 +14,11 @@ export function registerSimulatorHandlers(): void {
     simulatorSession.detach()
   })
 
+  ipcMain.handle(SIMULATOR_IPC.CLOSE, async (event) => {
+    assertTrustedMainWindow(event)
+    await simulatorSession.closeAndShutdown()
+  })
+
   ipcMain.handle(SIMULATOR_IPC.ROTATE, (event, raw: unknown) => {
     assertTrustedMainWindow(event)
     simulatorSession.rotate(raw)

@@ -11,6 +11,7 @@ import { closePersistenceDatabase, initPersistenceDatabase } from './persistence
 import { guardWindowPersistenceClose } from './persistence/close-flush'
 import { loadResourceProfile } from './resources/settings'
 import { pruneOversizedBrowserCaches } from './resources/disk'
+import { startAutoCare } from './storage/auto-care'
 import { APP_DISPLAY_NAME, applyAppBranding, resolveAppIconPath } from './app-branding'
 import { initDeveloperIntelligence } from './developer-intelligence/service'
 import { registerMusicSchemes, registerMusicProtocol } from './music/protocol'
@@ -212,6 +213,7 @@ app.whenReady().then(async () => {
   void pruneOversizedBrowserCaches().catch((error) => {
     console.error('Browser cache maintenance failed:', error)
   })
+  startAutoCare()
   initTray()
   watchPowerEvents()
 

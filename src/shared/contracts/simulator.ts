@@ -1,6 +1,8 @@
 export const SIMULATOR_IPC = {
   ATTACH: 'simulator:attach',
   DETACH: 'simulator:detach',
+  /** The user closed the simulator: stop the stream and shut the device down now. */
+  CLOSE: 'simulator:close',
   POINTER: 'simulator:pointer',
   KEY: 'simulator:key',
   BUTTON: 'simulator:button',

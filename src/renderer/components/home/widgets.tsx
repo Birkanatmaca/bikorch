@@ -33,7 +33,7 @@ import { getCliLogo } from '@renderer/lib/cli-logos'
 import { cn } from '@renderer/lib/utils'
 import { HealthDot, ServerHealthTiles } from '@renderer/components/servers/ServerHealthView'
 import { ContributionMap, Ring, StackedBars, compactNumber, dayKey, formatBytes, streaks } from './charts'
-import { SystemCare } from './SystemCare'
+import { SystemCareButton } from './SystemCareModal'
 
 /** Calls `load` now and every `intervalMs` while the window is visible. */
 export function usePolled<T>(load: () => Promise<T>, intervalMs: number): { data: T | null; refresh: () => void; loading: boolean } {
@@ -273,7 +273,7 @@ export function SystemWidget(): React.JSX.Element {
         )}
         <span className="home-chip">Load {data.load1.toFixed(1)} / {data.cpus}</span>
       </div>
-      <SystemCare onCleaned={refresh} />
+      <SystemCareButton onCleaned={refresh} />
       <div className="home-procs">
         <span className="home-procs-title"><Flame className="h-3 w-3" aria-hidden /> Heaviest right now</span>
         {grouped.map((process) => (

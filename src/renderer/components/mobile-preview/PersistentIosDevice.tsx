@@ -78,7 +78,13 @@ export function IosDeviceSlot(): React.JSX.Element {
 function openPanelForInstall(): void {
   const store = useWorkspaceStore.getState()
   const workspace = store.getActiveWorkspace()
-  if (!workspace || workspace.panels.some((panel) => panel.type === 'ios-preview')) return
+  if (!workspace) return
+  const existing = workspace.panels.find((panel) => panel.type === 'ios-preview')
+  if (existing) {
+    // A hidden simulator comes back when an agent installs an app on it.
+    if (existing.hidden) store.setPanelHidden(existing.id, false)
+    return
+  }
   const onHome = store.homeVisible
   store.addPanel('ios-preview', 'right')
   if (onHome) store.showHome()

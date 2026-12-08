@@ -51,6 +51,7 @@ export interface SystemMetrics {
 export const DASHBOARD_IPC = {
   SYSTEM: 'dashboard:system',
   CLAUDE_ACTIVITY: 'dashboard:claude-activity',
+  PULSE: 'dashboard:pulse',
   GIT_ACTIVITY: 'dashboard:git-activity',
   BRIEFING: 'dashboard:briefing',
   CHAT_HISTORY: 'dashboard:chat-history',
@@ -182,12 +183,29 @@ export const BRIEFING_TTL_MS: Record<BriefingKind, number> = {
   tips: 12 * 60 * 60 * 1000
 }
 
-export const HOME_WIDGETS = ['today', 'claude', 'sessions', 'system', 'servers', 'tokens', 'git', 'projects', 'tasks', 'tips', 'news', 'chat'] as const
+/** One cheap live reading, taken about once a second while Home is on screen. */
+export interface PulseSample {
+  collectedAt: number
+  cpuPercent: number
+  /** Busy percent per logical core. */
+  cores: number[]
+  load1: number
+  cpus: number
+  /** Bytes per second over the network interfaces; null where it cannot be read. */
+  netRxBps: number | null
+  netTxBps: number | null
+}
+
+export const HOME_WIDGETS = ['today', 'pulse', 'cores', 'network', 'agents', 'claude', 'sessions', 'system', 'servers', 'tokens', 'git', 'projects', 'tasks', 'tips', 'news', 'chat', 'bikorch'] as const
 
 export type HomeWidgetId = (typeof HOME_WIDGETS)[number]
 
 export const HOME_WIDGET_COPY: Record<HomeWidgetId, { title: string; description: string }> = {
   today: { title: 'Today', description: 'Prompts, tokens, commits and your streak at a glance.' },
+  pulse: { title: 'CPU pulse', description: 'Live CPU and load trace, one beat per second.' },
+  cores: { title: 'Cores', description: 'Live load on every CPU core.' },
+  network: { title: 'Network', description: 'Live download and upload throughput.' },
+  agents: { title: 'Agent heartbeat', description: 'How many agent sessions are working, beat by beat.' },
   claude: { title: 'Claude limits', description: 'Accounts, plan and how much of each limit is used.' },
   sessions: { title: 'Live sessions', description: 'Every open Claude and terminal session across projects.' },
   system: { title: 'System care', description: 'CPU, memory and disk at a glance; Claude checks what to clean and cleans it when you agree.' },
@@ -198,6 +216,7 @@ export const HOME_WIDGET_COPY: Record<HomeWidgetId, { title: string; description
   tasks: { title: 'Tasks', description: 'Open tasks across every project; tick them off here.' },
   tips: { title: 'Dev notes', description: 'Practical know-how Claude picks for your stack.' },
   news: { title: 'News', description: 'Software and security news Claude finds and explains.' },
+  bikorch: { title: 'Bikorch usage', description: 'How much memory, CPU and disk Bikorch itself uses.' },
   chat: { title: 'Ask Claude', description: 'Ask Claude anything, on any topic; attach images, follow up, start over.' }
 }
 
@@ -217,12 +236,16 @@ export const HOME_MIN_SIZE = { w: 2, h: 2 } as const
 
 export const DEFAULT_HOME_LAYOUT: HomeWidgetRect[] = [
   { id: 'today', x: 0, y: 0, w: 12, h: 2 },
-  { id: 'chat', x: 0, y: 2, w: 4, h: 10 },
-  { id: 'system', x: 4, y: 2, w: 5, h: 6 },
-  { id: 'news', x: 4, y: 8, w: 5, h: 4 },
-  { id: 'tasks', x: 9, y: 2, w: 3, h: 4 },
-  { id: 'tips', x: 9, y: 6, w: 3, h: 3 },
-  { id: 'claude', x: 9, y: 9, w: 3, h: 3 }
+  { id: 'pulse', x: 0, y: 2, w: 5, h: 3 },
+  { id: 'cores', x: 5, y: 2, w: 3, h: 3 },
+  { id: 'network', x: 8, y: 2, w: 4, h: 3 },
+  { id: 'agents', x: 0, y: 5, w: 4, h: 3 },
+  { id: 'sessions', x: 4, y: 5, w: 5, h: 3 },
+  { id: 'system', x: 9, y: 5, w: 3, h: 3 },
+  { id: 'tokens', x: 0, y: 8, w: 5, h: 4 },
+  { id: 'git', x: 5, y: 8, w: 4, h: 2 },
+  { id: 'projects', x: 5, y: 10, w: 4, h: 2 },
+  { id: 'claude', x: 9, y: 8, w: 3, h: 4 }
 ]
 
 /** Keeps a rectangle whole and inside the grid. */

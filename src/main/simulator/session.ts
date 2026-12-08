@@ -145,6 +145,22 @@ class SimulatorSession {
     }, SHUTDOWN_GRACE_MS)
   }
 
+  /**
+   * The user closed the simulator. Stop the stream and shut the device down right away,
+   * so nothing keeps running in the background and using the computer.
+   */
+  async closeAndShutdown(): Promise<void> {
+    const target = this.device && this.simctl
+      ? { simctl: this.simctl, udid: this.device.udid }
+      : this.bootedByUs
+    if (this.shutdownTimer) clearTimeout(this.shutdownTimer)
+    this.shutdownTimer = null
+    this.bootedByUs = null
+    this.refs = 0
+    this.stop()
+    if (target) await shutdownSimulator(target.simctl, target.udid)
+  }
+
   /** App quit: shut down at once what Bikorch started, unless something else uses it. */
   shutdownNow(): void {
     if (this.shutdownTimer) clearTimeout(this.shutdownTimer)

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus, ChevronDown } from 'lucide-react'
 import { type PanelType, PANEL_TYPE_LABELS } from '@shared/types'
@@ -42,6 +42,13 @@ export { ADD_PANEL_MENU_EVENT } from '@renderer/lib/app-events'
 export function AddPanelMenu(): React.JSX.Element {
   useCliDetection()
   const addPanel = useWorkspaceStore((s) => s.addPanel)
+  const setPanelHidden = useWorkspaceStore((s) => s.setPanelHidden)
+  // Select the stored array itself: a selector that builds a new array every call re-renders forever.
+  const workspacePanels = useWorkspaceStore((s) => (s.activeProjectId ? s.workspaces[s.activeProjectId]?.panels : undefined))
+  const devicePanels = useMemo(
+    () => (workspacePanels ?? []).filter((panel) => panel.type === 'ios-preview' || panel.type === 'android-preview'),
+    [workspacePanels]
+  )
   const installedByKind = useCliStore((s) => s.installedByKind)
   const installingKind = useCliStore((s) => s.installingKind)
   const errorsByKind = useCliStore((s) => s.errorsByKind)
@@ -134,6 +141,29 @@ export function AddPanelMenu(): React.JSX.Element {
           {types.map((type) => {
             const kind = AI_ACCOUNT_KINDS.includes(type as CliUsageKind) ? type as CliUsageKind : null
             const installed = kind ? installedByKind[kind] : true
+            // A device that is already open is hidden and shown from here; closing it is the panel's own X.
+            const openDevice = type === 'ios-preview' || type === 'android-preview'
+              ? devicePanels.find((panel) => panel.type === type)
+              : undefined
+            if (openDevice) {
+              return (
+                <div key={type} className="panel-menu-cli-option" data-cli-kind={type}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setPanelHidden(openDevice.id, !openDevice.hidden)
+                      closeMenu()
+                    }}
+                    className="menu-action flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs text-text-secondary"
+                  >
+                    <PanelIcon type={type} className="text-text-muted" />
+                    {openDevice.hidden ? 'Show' : 'Hide'} {PANEL_MENU_LABELS[type] ?? PANEL_TYPE_LABELS[type]}
+                    <span className="panel-menu-cli-status">{openDevice.hidden ? 'Hidden, running' : 'Keeps running'}</span>
+                  </button>
+                </div>
+              )
+            }
             return (
               <div key={type} className="panel-menu-cli-option" data-cli-kind={type}>
                 <button

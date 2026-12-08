@@ -24,6 +24,8 @@ export interface PanelDefinition {
   type: PanelType
   title: string
   zone: PanelZone
+  /** Hidden from the layout but still open: a hidden simulator keeps its session. */
+  hidden?: boolean
   launchMode?: 'normal' | 'login'
   /** Persisted once a login process starts; retries preserve its credentials. */
   loginStarted?: boolean

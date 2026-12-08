@@ -14,7 +14,7 @@ import { useAiAccountsStore } from '@renderer/stores/ai-accounts-store'
 import { useWorkspaceStore } from '@renderer/stores/workspace-store'
 import { useUsageStore } from '@renderer/stores/usage-store'
 import { useSubscriptionStore } from '@renderer/stores/subscription-store'
-import { Info, X, GripVertical, PanelLeftClose, Pencil, UserRound } from 'lucide-react'
+import { Info, X, GripVertical, PanelLeftClose, PanelRightClose, Pencil, UserRound } from 'lucide-react'
 import { PanelContent } from './PanelContent'
 import { Button } from '@renderer/components/ui/Button'
 import { StatusChip } from '@renderer/components/ui/StatusChip'
@@ -27,6 +27,8 @@ interface PanelShellProps {
   title: string
   onClose?: () => void
   onHide?: () => void
+  /** Tuck the panel away without closing it (the simulator keeps running). */
+  onCollapse?: () => void
   draggable?: boolean
   showHeader?: boolean
   flush?: boolean
@@ -287,6 +289,7 @@ export function PanelShell({
   title,
   onClose,
   onHide,
+  onCollapse,
   draggable = true,
   showHeader = true,
   flush = false,
@@ -528,6 +531,18 @@ export function PanelShell({
                 title="Hide sidebar"
               >
                 <PanelLeftClose className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            {onCollapse && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onCollapse}
+                aria-label={`Hide ${title}`}
+                title="Hide (keeps running)"
+              >
+                <PanelRightClose className="h-3.5 w-3.5" />
               </Button>
             )}
             {!onHide && onClose && !showMacWindowControls && (

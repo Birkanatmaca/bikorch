@@ -4,6 +4,7 @@ import type { PtyKind } from '@shared/contracts/pty'
 import type { PtyLaunchMode } from '@shared/contracts/pty'
 import { Loader2 } from 'lucide-react'
 
+import { ClaudeSwarmFrame } from '@renderer/components/panels/ClaudeSwarmFrame'
 import { IosDeviceSlot } from '@renderer/components/mobile-preview/PersistentIosDevice'
 const TerminalView = lazy(() =>
   import('@renderer/components/terminal/TerminalView').then((m) => ({ default: m.TerminalView }))
@@ -101,7 +102,7 @@ export function PanelContent({ panelId, type, launchMode, accountId, cliModel }:
   const ptyKind = panelTypeToPtyKind(type)
 
   if (ptyKind) {
-    return (
+    const terminal = (
       <Suspense fallback={<PanelLoading />}>
         <TerminalView
           sessionId={panelId}
@@ -112,6 +113,8 @@ export function PanelContent({ panelId, type, launchMode, accountId, cliModel }:
         />
       </Suspense>
     )
+    // Claude can start sub-agents; its frame shows them as nodes beside a compact terminal.
+    return ptyKind === 'claude' ? <ClaudeSwarmFrame panelId={panelId}>{terminal}</ClaudeSwarmFrame> : terminal
   }
 
   switch (type) {

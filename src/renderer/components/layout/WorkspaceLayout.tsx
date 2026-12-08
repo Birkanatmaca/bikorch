@@ -5,6 +5,8 @@ import {
   type ImperativePanelGroupHandle
 } from 'react-resizable-panels'
 import { useRef, useCallback, useState, useEffect } from 'react'
+import { Smartphone } from 'lucide-react'
+import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import {
   type PanelDefinition,
   isMobilePreviewPanel,
@@ -163,9 +165,13 @@ function ZonePanels({
   onClose: (panelId: string) => void
   onHideSidebar?: () => void
 }): React.JSX.Element {
+  const setPanelHidden = useWorkspaceStore((state) => state.setPanelHidden)
   const getPanelActions = (
     panel: PanelDefinition
-  ): { onClose?: () => void; onHide?: () => void } => {
+  ): { onClose?: () => void; onHide?: () => void; onCollapse?: () => void } => {
+    if (isCanvasDevicePanel(panel.type)) {
+      return { onClose: () => onClose(panel.id), onCollapse: () => setPanelHidden(panel.id, true) }
+    }
     if (zone === 'left' && panel.type === 'file-explorer' && onHideSidebar) {
       return { onHide: onHideSidebar }
     }
@@ -223,7 +229,15 @@ export function WorkspaceLayout(): React.JSX.Element {
     activeProjectId ? s.workspaces[activeProjectId] : null
   )
   const movePanel = useWorkspaceStore((s) => s.movePanel)
-  const removePanel = useWorkspaceStore((s) => s.removePanel)
+  const removePanelNow = useWorkspaceStore((s) => s.removePanel)
+  const setPanelHidden = useWorkspaceStore((s) => s.setPanelHidden)
+  const [pendingClose, setPendingClose] = useState<PanelDefinition | null>(null)
+  // Closing a device throws away its running simulator session, so ask first.
+  const removePanel = useCallback((panelId: string): void => {
+    const panel = workspace?.panels.find((candidate) => candidate.id === panelId)
+    if (panel && isMobilePreviewPanel(panel.type)) setPendingClose(panel)
+    else removePanelNow(panelId)
+  }, [workspace, removePanelNow])
   const updateLayout = useWorkspaceStore((s) => s.updateLayout)
   const toggleSidebar = useWorkspaceStore((s) => s.toggleSidebar)
   const selectLeftSidebar = useWorkspaceStore((s) => s.selectLeftSidebar)
@@ -390,7 +404,8 @@ export function WorkspaceLayout(): React.JSX.Element {
   }
 
   const { panels, layout } = workspace
-  const byZone = (zone: PanelZone): PanelDefinition[] => panels.filter((p) => p.zone === zone)
+  const hiddenDevices = panels.filter((panel) => panel.hidden && isCanvasDevicePanel(panel.type))
+  const byZone = (zone: PanelZone): PanelDefinition[] => panels.filter((p) => p.zone === zone && !p.hidden)
   const leftPanels = byZone('left')
   const centerPanels = byZone('center')
   const rightPanels = byZone('right')
@@ -575,7 +590,39 @@ export function WorkspaceLayout(): React.JSX.Element {
         )}
         </div>
       </div>
+      {hiddenDevices.map((panel) => (
+        <section key={panel.id} className="server-dock is-collapsed app-no-drag" aria-label={`${panel.title} (hidden)`}>
+          <button
+            type="button"
+            className="server-dock-rail"
+            onClick={() => setPanelHidden(panel.id, false)}
+            aria-expanded={false}
+            aria-label={`Show ${panel.title}`}
+            title={`Show ${panel.title} (still running)`}
+          >
+            <Smartphone className="h-4 w-4" aria-hidden />
+            <span>{panel.type === 'android-preview' ? 'Android' : 'Simulator'}</span>
+          </button>
+        </section>
+      ))}
       {project ? <ServerDock /> : null}
+      {pendingClose && (
+        <ConfirmDialog
+          title="Close the simulator?"
+          message="The simulator shuts down right away and anything running in it stops, so it no longer uses your computer. Your project and its files are not affected."
+          confirmLabel="Close simulator"
+          onCancel={() => setPendingClose(null)}
+          onConfirm={() => {
+            const panel = pendingClose
+            setPendingClose(null)
+            // Shut the device down first, then drop the panel.
+            void (panel.type === 'ios-preview' || panel.type === 'mobile-preview'
+              ? window.api.simulator.close().catch(() => undefined)
+              : Promise.resolve()
+            ).finally(() => removePanelNow(panel.id))
+          }}
+        />
+      )}
     </div>
   )
 }

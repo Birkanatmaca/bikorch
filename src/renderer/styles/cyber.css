@@ -25,7 +25,10 @@
     linear-gradient(90deg, var(--cy-grid) 1px, transparent 1px) 0 0 / 32px 32px,
     radial-gradient(120% 90% at 50% 0%, transparent 35%, rgb(0 0 0 / 0.7));
 }
-.app-shell > * { position: relative; z-index: 1; }
+/* Lift the shell's content over the grid. Zero specificity on purpose: overlays
+   that set their own position (toasts are fixed, the window edge is absolute,
+   the header has its own z-index) must keep it, or they drop into the layout. */
+:where(.app-shell) > :where(*) { position: relative; z-index: 1; }
 .app-window-edge::before { border-color: rgb(var(--cy-red) / 0.22); box-shadow: inset 0 0 40px rgb(var(--cy-red) / 0.04); }
 
 /* Brand mark: rotate the purple logo into the green family */
@@ -83,7 +86,24 @@
 :root, .platform-macos, .platform-windows { --panel-radius: 6px; --control-radius: 5px; }
 .workstation-canvas, .workstation-sidebar { border-color: rgb(var(--cy-red) / 0.16); }
 .workstation-canvas { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.4), 0 0 30px rgb(var(--cy-red) / 0.04); }
-.workstation-tab, .project-tabs [aria-selected='true'] { box-shadow: 0 0 14px rgb(var(--cy-red) / 0.12); }
+.workstation-tab { box-shadow: 0 0 14px rgb(var(--cy-red) / 0.12); }
+
+/* The open project tab: filled, framed and marked along the top, so it reads
+   at a glance next to the muted idle tabs. The bottom edge stays the session signal. */
+.project-tab.is-active:not(.is-drop-target),
+.project-tab.is-active[class*='has-']:not(.is-drop-target) {
+  color: #fff;
+  background: linear-gradient(180deg, rgb(var(--cy-red) / 0.36), rgb(var(--cy-red) / 0.14));
+  box-shadow:
+    inset 0 2px 0 rgb(var(--cy-red)),
+    inset 0 -2px 0 var(--tab-signal),
+    0 0 0 1px rgb(var(--cy-red) / 0.62),
+    0 0 18px rgb(var(--cy-red) / 0.3);
+}
+.project-tab.is-active .project-tab-name { font-weight: 700; }
+.project-tab.is-active .project-tab-dot { background: rgb(var(--cy-red)); box-shadow: 0 0 8px rgb(var(--cy-red) / 0.9); }
+.project-tab.is-active .project-tab-action,
+.project-tab.is-active .project-tab-close { opacity: 0.85; color: #f3dfe2; }
 .glass-icon-btn-active { box-shadow: 0 0 14px rgb(var(--cy-red) / 0.28), inset 0 0 0 1px rgb(var(--cy-red) / 0.5); }
 .studio-eyebrow, .workspace-eyebrow { font-family: var(--font-mono); letter-spacing: 0.18em; text-transform: uppercase; }
 ::selection { background: rgb(var(--cy-red) / 0.35); color: #fff; }
@@ -486,3 +506,87 @@
 .neural-hud span { white-space: nowrap; }
 .intelligence-intro strong { display: none; }
 .intelligence-intro p { margin: 0; }
+
+/* Servers dock + This Mac health: red stays on the chrome, data reads neutral/green. */
+.health-meter-track .is-ok,
+.health-tile-track .is-ok { background: linear-gradient(90deg, #2c9a68, #3ec882); }
+.health-trend { color: #a3b4b7; }
+.health-proc-bar i { background: #a3b4b7; }
+.health-expand:hover { color: #f6ecee; }
+.server-dock-half { background: rgb(0 0 0 / 0.35); border-color: rgb(var(--cy-red) / 0.22); }
+.server-dock-half + .server-dock-half { border-top: 1px solid rgb(var(--cy-red) / 0.28); }
+.server-dock-header { border-bottom: 1px solid rgb(var(--cy-red) / 0.18); }
+.server-dock-header strong { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.server-dock-machine-body { background: transparent; }
+
+/* Sidebar sits beside the terminal and pushes it over, instead of floating on top of it. */
+@media (min-width: 821px) {
+  .workspace-main > .workspace-sidebar-overlay {
+    position: relative;
+    inset: auto;
+    z-index: 1;
+    flex: 0 0 auto;
+    margin-right: 8px;
+    animation: none;
+  }
+}
+
+/* System care: a small launcher on the card, the work happens in a modal. */
+.home-care-launch {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 28px; padding: 0 12px; flex-shrink: 0; align-self: flex-start;
+  border: 1px solid rgb(var(--cy-red) / 0.45); border-radius: 8px;
+  background: rgb(var(--cy-red) / 0.08); color: #f6ecee; cursor: pointer;
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+.home-care-launch:hover { background: rgb(var(--cy-red) / 0.18); box-shadow: 0 0 14px rgb(var(--cy-red) / 0.3); }
+.care-modal-backdrop {
+  position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 24px;
+  background: rgb(0 0 0 / 0.72); backdrop-filter: blur(3px);
+}
+.care-modal {
+  display: flex; flex-direction: column; width: min(640px, 100%); max-height: min(720px, 100%);
+  border: 1px solid rgb(var(--cy-red) / 0.4); border-radius: 14px; outline: none; overflow: hidden;
+  background: linear-gradient(180deg, rgb(var(--cy-red) / 0.06), transparent 90px), #08080a;
+  box-shadow: 0 30px 90px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+.care-modal-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgb(var(--cy-red) / 0.22); color: #f6ecee; }
+.care-modal-head strong { flex: 1; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
+.care-modal-close { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #8a7479; cursor: pointer; }
+.care-modal-close:hover { color: #f6ecee; border-color: rgb(var(--cy-red) / 0.4); background: rgb(var(--cy-red) / 0.1); }
+.care-modal-body { min-height: 0; flex: 1 1 auto; overflow: auto; padding: 14px; scrollbar-width: thin; }
+.care-modal-body .home-care { max-height: none; }
+.care-modal-body .home-care-list { max-height: 320px; overflow: auto; }
+
+/* Claude sub-agents: the terminal shrinks to a strip, the agents hang off it as nodes. */
+.swarm-frame { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; }
+.swarm-term { flex: 1 1 100%; min-height: 0; overflow: hidden; transition: flex-basis 340ms cubic-bezier(0.22, 1, 0.36, 1); }
+.swarm-term > * { height: 100%; }
+.swarm-frame.is-swarm .swarm-term { flex: 0 0 132px; }
+.swarm-stage {
+  display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: hidden;
+  border-top: 1px solid rgb(var(--cy-red) / 0.45);
+  background:
+    radial-gradient(60% 90% at 50% 0%, rgb(var(--cy-red) / 0.12), transparent 70%),
+    linear-gradient(rgb(var(--cy-red) / 0.04) 1px, transparent 1px) 0 0 / 100% 26px,
+    #050506;
+  opacity: 0; transform: translateY(10px);
+  transition: opacity 300ms ease 120ms, transform 340ms cubic-bezier(0.22, 1, 0.36, 1) 80ms;
+}
+.swarm-stage.is-in { opacity: 1; transform: none; }
+.swarm-bar { display: flex; flex-shrink: 0; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid rgb(var(--cy-red) / 0.16); font-family: var(--font-mono); font-size: 10.5px; color: #8a7479; }
+.swarm-bar strong { color: #f6ecee; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+.swarm-bar span { flex: 1; }
+.swarm-bar-dot { width: 7px; height: 7px; border-radius: 50%; background: rgb(62 200 130); }
+.swarm-bar-dot.is-live { background: rgb(var(--cy-red)); box-shadow: 0 0 9px rgb(var(--cy-red) / 0.9); animation: sidebar-live 1.2s ease-in-out infinite; }
+.swarm-bar button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid rgb(var(--cy-red) / 0.35); border-radius: 6px; background: transparent; color: #cfc4c7; cursor: pointer; font: inherit; }
+.swarm-bar button:hover { background: rgb(var(--cy-red) / 0.12); color: #f6ecee; }
+.swarm-canvas { display: block; flex: 1 1 auto; width: 100%; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .swarm-term, .swarm-stage { transition: none; } }
+.home-care-elapsed { margin-right: 6px; padding: 1px 6px; border: 1px solid rgb(246 236 238 / 0.2); border-radius: 6px; font-family: var(--font-mono); font-size: 10px; color: #f6ecee; }
+.home-bk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.home-bk-stats > div { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid rgb(246 236 238 / 0.12); border-radius: 10px; background: rgb(0 0 0 / 0.3); }
+.home-bk-stats small { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #8a7479; }
+.home-bk-stats strong { font-size: 17px; font-weight: 600; color: #f6ecee; font-variant-numeric: tabular-nums; }
+.home-bk-stats em { margin-left: 2px; font-style: normal; font-size: 11px; color: #8a7479; }

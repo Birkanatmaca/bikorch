@@ -185,11 +185,13 @@ import {
   type ClaudeActivity,
   type CleanupAdvice,
   type GitActivity,
+  type PulseSample,
   type HomeChatEvent,
   type HomeChatInput,
   type HomeChatState,
   type SystemMetrics
 } from '@shared/contracts/dashboard'
+import { AGENTS_IPC, type SwarmSnapshot } from '@shared/contracts/agents'
 import { SERVER_HEALTH_IPC, type ServerHealth } from '@shared/contracts/server-health'
 import { STORAGE_IPC, type StorageAnalysis, type StorageCleanResult, type StorageReport } from '@shared/contracts/storage'
 import {
@@ -486,11 +488,16 @@ export interface ResourcesApi {
   respondCache: (accept: boolean) => Promise<CacheAnalysis>
 }
 
+export interface AgentsApi {
+  list: (folderPaths: string[]) => Promise<SwarmSnapshot>
+}
+
 export interface DashboardApi {
   system: () => Promise<SystemMetrics>
   /** Claude's cleanup advice for the latest storage scan. */
   cleanupAdvice: (mode: 'cached' | 'auto' | 'force') => Promise<CleanupAdvice | null>
   claudeActivity: () => Promise<ClaudeActivity>
+  pulse: () => Promise<PulseSample>
   gitActivity: (force?: boolean) => Promise<GitActivity>
   briefing: <K extends BriefingKind>(kind: K, mode: BriefingMode) => Promise<Briefing<K>>
   chat: {
@@ -517,6 +524,7 @@ export interface StorageApi {
 export interface SimulatorApi {
   attach: () => Promise<SimulatorStatus>
   detach: () => Promise<void>
+  close: () => Promise<void>
   /** Turns the device (degrees clockwise); landscape for games. */
   rotate: (rotation: SimulatorRotation) => Promise<void>
   /** Whether the screen is on show, and its height in device pixels. */
@@ -552,6 +560,7 @@ export interface AppApi {
   storage: StorageApi
   serverHealth: ServerHealthApi
   dashboard: DashboardApi
+  agents: AgentsApi
   simulator: SimulatorApi
 }
 
@@ -893,10 +902,15 @@ const resourcesApi: ResourcesApi = {
   respondCache: (accept) => ipcRenderer.invoke(RESOURCES_IPC.RESPOND_CACHE, accept)
 }
 
+const agentsApi: AgentsApi = {
+  list: (folderPaths) => ipcRenderer.invoke(AGENTS_IPC.LIST, folderPaths)
+}
+
 const dashboardApi: DashboardApi = {
   system: () => ipcRenderer.invoke(DASHBOARD_IPC.SYSTEM),
   cleanupAdvice: (mode) => ipcRenderer.invoke(DASHBOARD_IPC.CLEANUP_ADVICE, mode),
   claudeActivity: () => ipcRenderer.invoke(DASHBOARD_IPC.CLAUDE_ACTIVITY),
+  pulse: () => ipcRenderer.invoke(DASHBOARD_IPC.PULSE),
   gitActivity: (force) => ipcRenderer.invoke(DASHBOARD_IPC.GIT_ACTIVITY, force === true),
   briefing: (kind, mode) => ipcRenderer.invoke(DASHBOARD_IPC.BRIEFING, kind, mode),
   chat: {
@@ -927,6 +941,7 @@ const storageApi: StorageApi = {
 const simulatorApi: SimulatorApi = {
   attach: () => ipcRenderer.invoke(SIMULATOR_IPC.ATTACH),
   detach: () => ipcRenderer.invoke(SIMULATOR_IPC.DETACH),
+  close: () => ipcRenderer.invoke(SIMULATOR_IPC.CLOSE),
   view: (view) => ipcRenderer.invoke(SIMULATOR_IPC.VIEW, view),
   rotate: (rotation) => ipcRenderer.invoke(SIMULATOR_IPC.ROTATE, rotation),
   onAppInstalled: (callback) => {
@@ -975,6 +990,7 @@ const api: AppApi = {
   storage: storageApi,
   serverHealth: serverHealthApi,
   dashboard: dashboardApi,
+  agents: agentsApi,
   simulator: simulatorApi
 }
 

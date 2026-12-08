@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useWorkspaceStore } from '@renderer/stores/workspace-store'
 import { useActivityAttentionStore } from '@renderer/stores/activity-attention-store'
 import { useOpenProject } from '@renderer/hooks/use-open-project'
@@ -71,6 +71,15 @@ export function ProjectTabs(): React.JSX.Element {
   const draggedProjectIdRef = useRef<string | null>(null)
   const draggedTabRef = useRef<HTMLDivElement | null>(null)
   const dropTabRef = useRef<HTMLDivElement | null>(null)
+  const pressedActionRef = useRef(false)
+
+  // The strip scrolls sideways, so keep the open tab on screen.
+  useEffect(() => {
+    if (homeVisible || !activeProjectId) return
+    listRef.current
+      ?.querySelector<HTMLElement>('.project-tab.is-active')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeProjectId, homeVisible, projects.length])
 
   const summaryFor = (projectId: string): ProjectSessionSummary => summaries[projectId] ?? EMPTY_SUMMARY
 
@@ -116,7 +125,8 @@ export function ProjectTabs(): React.JSX.Element {
 
   const handleActivate = (event: React.PointerEvent<HTMLDivElement>, projectId: string): void => {
     if (event.button !== 0) return
-    if ((event.target as HTMLElement).closest('[data-tab-action]')) return
+    pressedActionRef.current = Boolean((event.target as HTMLElement).closest('[data-tab-action]'))
+    if (pressedActionRef.current) return
     event.stopPropagation()
     activateProject(projectId)
   }
@@ -194,6 +204,12 @@ export function ProjectTabs(): React.JSX.Element {
             data-project-id={project.id}
             draggable
             onDragStart={(event) => {
+              // A press on close or folder is a click. Letting the tab drag here
+              // swallows that click whenever the pointer slips a few pixels.
+              if (pressedActionRef.current) {
+                event.preventDefault()
+                return
+              }
               event.dataTransfer.effectAllowed = 'move'
               event.dataTransfer.setData('application/x-bikorch-project', project.id)
               draggedProjectIdRef.current = project.id

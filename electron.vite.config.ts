@@ -40,6 +40,11 @@ export default defineConfig({
     optimizeDeps: {
       include: ['@monaco-editor/react', 'monaco-editor']
     },
+    // The ~1100 file-type icons are looked up by name, so each stays its own file and loads when
+    // a tree row shows it, instead of all of them riding inside the main script.
+    build: {
+      assetsInlineLimit: (file) => (/file-icons\/.+\.svg$/.test(file) ? false : undefined)
+    },
     plugins: [react(), tailwindcss()],
     worker: {
       format: 'es'

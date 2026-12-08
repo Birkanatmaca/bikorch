@@ -16,6 +16,7 @@ import { registerResourceHandlers } from './resources'
 import { registerStorageHandlers } from './storage'
 import { registerServerHandlers } from './servers'
 import { registerDashboardHandlers } from './dashboard'
+import { registerAgentsHandlers } from './agents'
 import { registerSecretaryHandlers } from './secretary'
 import { registerApiKeyHandlers } from './api-keys'
 import { registerSimulatorHandlers } from './simulator'
@@ -38,6 +39,7 @@ export function registerIpcHandlers(): void {
   registerStorageHandlers()
   registerServerHandlers()
   registerDashboardHandlers()
+  registerAgentsHandlers()
   registerSecretaryHandlers()
   registerApiKeyHandlers()
   registerSimulatorHandlers()

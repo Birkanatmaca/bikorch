@@ -44,6 +44,29 @@ function mock(path: string[]): unknown {
       if (path.join('.') === 'window' && key === 'getState') {
         return () => Promise.resolve({ maximized: false, fullScreen: false, focused: true })
       }
+      if (path.join('.') === 'simulator' && key === 'attach') {
+        return () => Promise.resolve({ phase: 'live', message: 'Preview', deviceName: 'Bikorch iPhone', mode: 'screen', inputReady: true, rotation: 0 })
+      }
+      if (path.join('.') === 'agents' && key === 'list') {
+        return () => {
+          const now = Date.now()
+          const t0 = (window as unknown as { __swarmT0?: number }).__swarmT0 ?? now
+          const age = now - t0
+          const mk = (id: string, label: string, kind: string, at: number, depth: number, doneAfter: number | null, tool: string) => ({
+            id, parentToolUseId: null, depth, label, kind,
+            status: doneAfter !== null && age > doneAfter ? 'done' : 'running',
+            startedAt: t0 + at, updatedAt: doneAfter !== null && age > doneAfter ? t0 + doneAfter : now,
+            activity: tool, toolCalls: 7
+          })
+          return Promise.resolve({ takenAt: now, agents: age < 0 ? [] : [
+            mk('a1', 'Audit CLI onboarding', 'general-purpose', 0, 1, null, 'Read · src/main/cli/install-cli.ts'),
+            mk('a2', 'Check CPU efficiency', 'Explore', 600, 1, 4000, 'Grep · useEffect'),
+            mk('a3', 'Review IPC security', 'Explore', 1200, 1, null, 'Bash · rg assertTrustedMainWindow'),
+            mk('a4', 'Write unit tests', 'general-purpose', 2500, 1, null, 'Edit · src/main/agents/subagents.ts'),
+            mk('a5', 'Inspect worktree merge', 'Plan', 3200, 2, null, 'Read · src/main/git/isolation.ts')
+          ] })
+        }
+      }
       if (/^on[A-Z]/.test(key)) return () => () => {}
       if (/^(list|get)[A-Z]/.test(key) && key !== 'getState') return () => Promise.resolve([])
       return mock([...path, key])
@@ -53,6 +76,7 @@ function mock(path: string[]): unknown {
 }
 Object.assign(window, { api: mock([]) })
 const search = new URLSearchParams(location.search)
+if (search.get('still') === '1') Object.assign(window, { __forceStill: true })
 void import('../../src/renderer/src/main')
 if (search.get('project') === '1') {
   void import('../../src/renderer/stores/workspace-store').then(({ useWorkspaceStore }) => {
@@ -73,6 +97,36 @@ if (search.get('intel') === '1') {
       setTimeout(() => {
         const id = useWorkspaceStore.getState().activeProjectId
         if (id) useWorkspaceStore.getState().selectLeftSidebar(id, 'memory')
+      }, 800)
+    }, 1500)
+  })
+}
+
+if (search.get('swarm') === '1') {
+  void Promise.all([import('../../src/renderer/stores/workspace-store'), import('../../src/renderer/stores/terminal-store')]).then(([{ useWorkspaceStore }, { useTerminalStore }]) => {
+    setTimeout(() => {
+      useWorkspaceStore.getState().addProject('aurora-api', '/projects/aurora-api')
+      setTimeout(() => {
+        useWorkspaceStore.getState().addPanel('claude', 'center')
+        const state = useWorkspaceStore.getState()
+        const id = state.activeProjectId
+        const claude = id ? state.workspaces[id]?.panels.find((panel) => panel.type === 'claude') : undefined
+        ;(window as unknown as { __swarmPanels?: string }).__swarmPanels = JSON.stringify(id ? state.workspaces[id]?.panels.map((panel) => panel.type) : [])
+        ;(window as unknown as { __swarmT0?: number }).__swarmT0 = Date.now()
+        if (claude) useTerminalStore.getState().setStatus(claude.id, 'busy')
+      }, 800)
+    }, 1500)
+  })
+}
+
+if (search.get('sim')) {
+  void import('../../src/renderer/stores/workspace-store').then(({ useWorkspaceStore }) => {
+    setTimeout(() => {
+      useWorkspaceStore.getState().addProject('aurora-api', '/projects/aurora-api')
+      setTimeout(() => {
+        const store = useWorkspaceStore.getState()
+        const id = store.addPanel('ios-preview', 'right')
+        if (search.get('sim') === 'hidden' && id) useWorkspaceStore.getState().setPanelHidden(id, true)
       }, 800)
     }, 1500)
   })

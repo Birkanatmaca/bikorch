@@ -1,3 +1,4 @@
+import { getPulse } from '../dashboard/pulse'
 import { ipcMain } from 'electron'
 import { DASHBOARD_IPC, type BriefingKind, type BriefingMode } from '@shared/contracts/dashboard'
 import { getBriefing } from '../dashboard/briefing'
@@ -12,6 +13,10 @@ export function registerDashboardHandlers(): void {
   ipcMain.handle(DASHBOARD_IPC.SYSTEM, (event) => {
     assertTrustedMainWindow(event)
     return getSystemMetrics()
+  })
+  ipcMain.handle(DASHBOARD_IPC.PULSE, (event) => {
+    assertTrustedMainWindow(event)
+    return getPulse()
   })
   ipcMain.handle(DASHBOARD_IPC.CLEANUP_ADVICE, (event, mode: unknown) => {
     assertTrustedMainWindow(event)

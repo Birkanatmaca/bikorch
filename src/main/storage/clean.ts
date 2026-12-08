@@ -20,6 +20,25 @@ export function isRemovablePath(path: string, home = homedir(), protectedPaths: 
   return !protectedPaths.some((guarded) => resolve(guarded) === path)
 }
 
+/** One item may take this long; a cleaner that hangs must not freeze the whole cleanup. */
+const ITEM_TIMEOUT_MS = 4 * 60_000
+
+export function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms)
+    work.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        reject(error)
+      }
+    )
+  })
+}
+
 /** Removes a folder; a symlink is unlinked without touching its target. */
 async function removePath(path: string): Promise<void> {
   let info
@@ -99,8 +118,8 @@ export async function cleanStorageItems(ids: unknown): Promise<StorageCleanResul
     }
     const { item, plan } = scanned
     try {
-      const reported = await runPlan(plan)
-      const freedBytes = reported ?? Math.max(0, item.bytes - (await remainingBytes(plan)))
+      const reported = await withTimeout(runPlan(plan), ITEM_TIMEOUT_MS, 'This took too long and was skipped. Try it again later.')
+      const freedBytes = reported ?? Math.max(0, item.bytes - (await withTimeout(remainingBytes(plan), 60_000, 'Could not measure what was freed.').catch(() => 0)))
       results.push({ id, label: item.label, ok: true, freedBytes })
     } catch (error) {
       results.push({ id, label: item.label, ok: false, freedBytes: 0, error: error instanceof Error ? error.message : String(error) })

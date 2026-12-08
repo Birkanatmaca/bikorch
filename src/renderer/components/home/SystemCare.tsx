@@ -30,6 +30,27 @@ let cachedReport: StorageReport | null = null
 let cachedAdvice: CleanupAdvice | null = null
 let cachedResults: StorageCleanResult[] | null = null
 
+/** A call that never answers must not leave the modal spinning for good. */
+function within<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(message)), ms)
+    work.then(
+      (value) => { window.clearTimeout(timer); resolve(value) },
+      (error: unknown) => { window.clearTimeout(timer); reject(error) }
+    )
+  })
+}
+
+/** Seconds since this step began, so a long step is visibly alive. */
+function Elapsed(): React.JSX.Element {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return <span className="home-care-elapsed">{seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`}</span>
+}
+
 function sum(items: StorageItem[]): number {
   return items.reduce((total, item) => total + item.bytes, 0)
 }
@@ -49,11 +70,11 @@ export function SystemCare({ onCleaned }: { onCleaned?: () => void }): React.JSX
   const check = useCallback(async (force: boolean): Promise<void> => {
     try {
       setPhase({ kind: 'scanning' })
-      const nextReport = await window.api.storage.scan()
+      const nextReport = await within(window.api.storage.scan(), 4 * 60_000, 'Scanning took too long. Try again in a moment.')
       cachedReport = nextReport
       setReport(nextReport)
       setPhase({ kind: 'thinking' })
-      const nextAdvice = await window.api.dashboard.cleanupAdvice(force ? 'force' : 'auto')
+      const nextAdvice = await within(window.api.dashboard.cleanupAdvice(force ? 'force' : 'auto'), 3 * 60_000, 'Claude took too long to answer. Try again in a moment.')
       cachedAdvice = nextAdvice
       setAdvice(nextAdvice)
       setPicked(new Set(nextAdvice?.picks ?? []))
@@ -90,7 +111,7 @@ export function SystemCare({ onCleaned }: { onCleaned?: () => void }): React.JSX
   const clean = async (): Promise<void> => {
     setPhase({ kind: 'cleaning' })
     try {
-      const done = await window.api.storage.clean(chosen.map((item) => item.id))
+      const done = await within(window.api.storage.clean(chosen.map((item) => item.id)), 12 * 60_000, 'The cleanup is taking too long. Check again to see what was removed.')
       cachedResults = done
       setResults(done)
       onCleaned?.()
@@ -129,6 +150,7 @@ export function SystemCare({ onCleaned }: { onCleaned?: () => void }): React.JSX
       {busy && (
         <div className="home-care-busy" role="status">
           <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          <Elapsed key={phase.kind} />
           {phase.kind === 'scanning' && 'Measuring caches, build outputs and old worktrees. This can take a few seconds.'}
           {phase.kind === 'thinking' && report && `${formatBytes(totalBytes)} could be cleaned in total. Asking Claude what is worth it.`}
           {phase.kind === 'cleaning' && 'Removing the chosen items. Projects, source code and settings are not touched.'}

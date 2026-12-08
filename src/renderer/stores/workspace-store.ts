@@ -225,6 +225,8 @@ interface WorkspaceStore extends WorkspaceSnapshot {
   reopenAgentRun: (runId: string, kind: PanelType, title: string) => string
   renamePanel: (panelId: string, title: string) => void
   removePanel: (panelId: string) => void
+  /** Hide or show a panel without closing it. */
+  setPanelHidden: (panelId: string, hidden: boolean) => void
   removePanelsForAccount: (kind: CliUsageKind, accountId: string) => void
   closeOtherAccountCliPanels: (kind: CliUsageKind, keepAccountId: string) => void
   movePanel: (panelId: string, zone: PanelZone) => void
@@ -342,7 +344,8 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
           {
             ...workspace,
             panels,
-            layout: normalizeLayoutForPanels(layout, panels)
+            // The sidebar docks beside the terminals now, so every launch starts with it open.
+            layout: normalizeLayoutForPanels({ ...layout, leftCollapsed: false }, panels)
           }
         ]
       })
@@ -806,6 +809,22 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     }
 
     if (changed) set({ workspaces: nextWorkspaces })
+  },
+
+  setPanelHidden: (panelId, hidden) => {
+    const { activeProjectId, workspaces } = get()
+    if (!activeProjectId) return
+    const workspace = workspaces[activeProjectId]
+    if (!workspace?.panels.some((panel) => panel.id === panelId && Boolean(panel.hidden) !== hidden)) return
+    set({
+      workspaces: {
+        ...workspaces,
+        [activeProjectId]: {
+          ...workspace,
+          panels: workspace.panels.map((panel) => (panel.id === panelId ? { ...panel, hidden } : panel))
+        }
+      }
+    })
   },
 
   removePanel: (panelId) => {
